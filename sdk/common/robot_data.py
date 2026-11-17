@@ -63,6 +63,7 @@ class RobotData:
         # Timing
         self.time_now_ = 0.0
         self.control_dt_ = None  # Set by the node before policy construction.
+        self.policy_effort_limits_ = None  # Optional active-policy limits, serial order.
 
         # Configuration
         self.config_file_ = ""
@@ -85,6 +86,8 @@ class RobotData:
                      "q_a_last", "qdot_a_last", "tor_a_last", "temperature_a"):
             np.copyto(getattr(self, name), getattr(other, name))
         self.control_dt_ = other.control_dt_
+        self.policy_effort_limits_ = (None if other.policy_effort_limits_ is None
+                                      else other.policy_effort_limits_.copy())
         self.imu_data_[:] = other.imu_data_[:]
         self.time_now_ = other.time_now_
         self.config_file_ = other.config_file_

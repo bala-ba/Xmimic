@@ -10,6 +10,8 @@ from policy.walk_amp.fsm_walkamp import FSMStateWALKAMP
 from policy.zero.fsm_zero import FSMStateZero
 from policy.stop.fsm_stop import FSMStateStop
 from policy.fix.fsm_fix import FSMStateFix
+from policy.instant_track.fsm_instant_track import FSMStateINSTANTTRACK
+from policy.sonic_track.fsm_sonic_track import FSMStateSONICTRACK
 from policy.beyond_mimic.fsm_beyond_mimic import FSMStateBeyondMimic
 from policy.beyondzero.fsm_beyondzero import FSMStateBeyondZero
 from policy.walk_lion.fsm_walklion import FSMStateWalkLion
@@ -84,6 +86,10 @@ class RobotFSMImpl(RobotFSM):
         self.state_objects[FSMStateName.STOP] = FSMStateStop(self.robot_data_)
         self.state_objects[FSMStateName.ZERO] = FSMStateZero(self.robot_data_)
         self.state_objects[FSMStateName.FIX] = FSMStateFix(self.robot_data_)
+        if self.config.get('instant_track', {}).get('enabled', False):
+            self.state_objects[FSMStateName.INSTANTTRACK] = FSMStateINSTANTTRACK(self.robot_data_)
+        if self.config.get('sonic_track', {}).get('enabled', False):
+            self.state_objects[FSMStateName.SONICTRACK] = FSMStateSONICTRACK(self.robot_data_)
         if self.config.get("sdk_a_only", False):
             self.state_objects[FSMStateName.SDK_A] = FSMStateSDKA(self.robot_data_)
             return
@@ -106,10 +112,34 @@ class RobotFSMImpl(RobotFSM):
 
     # @timing_decorator
     def run_fsm(self, flag: ControlFlag):
+        # Entry checks and inference can fail before any valid target is written.
+        # Keep the control loop alive and consume the failed command as STOP.
+        try:
+            self._run_fsm(flag)
+        except (RuntimeError, ValueError, FloatingPointError) as exc:
+            if self.current_state not in (FSMStateName.INSTANTTRACK, FSMStateName.SONICTRACK):
+                raise
+            print(f'[{self.current_state.name}] Failed; entering STOP: {exc}', flush=True)
+            self.state_objects[self.current_state].on_exit()
+            self.current_state = FSMStateName.STOP
+            flag.fsm_state_command = 'gotoSTOP'
+            flag.motion_command = ''
+            flag.x_speed_command = flag.y_speed_command = flag.yaw_speed_command = 0.0
+            self.robot_data_.walk_cmd_[:] = 0.0
+            stop = self.state_objects[self.current_state]
+            stop.on_enter()
+            stop.run(flag)
+
+    def _run_fsm(self, flag: ControlFlag):
         """运行FSM"""
+        self.robot_data_.control_flag = flag
         # 检查状态转换
         current_state_obj = self.state_objects[self.current_state]
         next_state = FSMStateName.FIX if flag.fsm_state_command == 'gotoFIX' else current_state_obj.check_transition(flag)
+        if flag.enable and flag.fsm_state_command == 'gotoSONICTRACK':
+            next_state = FSMStateName.SONICTRACK
+        elif flag.enable and flag.fsm_state_command == 'gotoINSTANTTRACK':
+            next_state = FSMStateName.INSTANTTRACK
 
         event = (flag.fsm_state_command, getattr(flag, "fsm_event_id", 0))
         fresh_event = event != self._last_fsm_event

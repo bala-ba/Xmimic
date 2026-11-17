@@ -6,6 +6,12 @@ import sys
 import threading
 
 EVENTS = {'STOP': 'stop', 'ZERO': 'init_pose', 'SDK-A': 'run_policy', 'SDK_A': 'run_policy', 'WALK': 'walk', 'FIX': 'fix', 'FIXSTAND': 'fix', 'STAND': 'fix'}
+EVENTS.update({'INSTANTTRACK': 'instant_track', 'INSTANT-TRACK': 'instant_track', 'INSTANT_TRACK': 'instant_track',
+               'SONICTRACK': 'sonic_track', 'SONIC_TRACK': 'sonic_track', 'SONIC': 'sonic_track', 'T': 'sonic_track',
+               'B': 'instant_track', 'PLAY': 'motion_play', 'P': 'motion_play',
+               'PAUSE': 'motion_pause', 'I': 'motion_idle', 'IDLE': 'motion_idle',
+               'NEXT': 'motion_next', ']': 'motion_next',
+               'PREVIOUS': 'motion_previous', '[': 'motion_previous'})
 REF_PRESETS = {'STAND': (50, 240, 'STAND'), 'DANCE': (250, 430, 'DANCE'), 'FULL': (0, 6573, 'FULL')}
 FILTER_PRESETS = {'LIGHT': 0.50, 'MED': 0.35, 'DEFAULT': 0.35, 'STRONG': 0.25}
 
@@ -55,14 +61,14 @@ def parse_terminal_command(text):
         if not all(math.isfinite(x) for x in values): raise ValueError('Velocity must be finite')
         return ('terminal_vel',values)
     event=parse_state_command(text)
-    if event is None: raise ValueError('Enter STOP / ZERO / FIX / SDK-A / FILTER [ON|OFF|alpha] / REF STAND|DANCE|FULL|start end / WALK / VEL vx vy [wz]')
+    if event is None: raise ValueError('Enter STOP / ZERO / FIX / SDK-A / INSTANTTRACK / SONICTRACK / PLAY / PAUSE / IDLE / NEXT / PREVIOUS / FILTER [ON|OFF|alpha] / REF STAND|DANCE|FULL|start end / WALK / VEL vx vy [wz]')
     return event,2
 
 def start_state_terminal(controller):
     def reader():
         fd=os.environ.get('TG_CONSOLE_FD')
         ui=os.fdopen(os.dup(int(fd)),'w',buffering=1) if fd else sys.stdout
-        commands='STOP / ZERO / FIX / SDK-A / FILTER [ON|OFF|alpha] / REF STAND|DANCE|FULL / WALK / VEL vx vy [wz]'
+        commands='STOP / ZERO / FIX / SDK-A / INSTANTTRACK / SONICTRACK / PLAY / PAUSE / IDLE / NEXT / PREVIOUS / FILTER [ON|OFF|alpha] / REF STAND|DANCE|FULL / WALK / VEL vx vy [wz]'
         if getattr(controller,'simulation_fix',None) is not None:
             commands+=' / HANG ON|OFF|UP|DOWN|STRONGER|WEAKER'
         print(commands,file=ui,flush=True)

@@ -328,6 +328,8 @@ if a.cmd in ('upload','deploy','remote','body') or (a.cmd=='run' and a.host):
 if a.cmd=='check':
  _maybe_notify_sdk_update()
  subprocess.run([sys.executable,str(ROOT/'sdk/local_setup/check_sdk_a_hardware.py')],check=True)
+ subprocess.run([sys.executable,str(ROOT/'scripts/check_instant_track.py')],check=True)
+ subprocess.run([sys.executable,str(ROOT/'scripts/check_sonic_track.py')],check=True)
  mj4_py=ROOT/'.venv-mj4/bin/python'
  sim_py=str(mj4_py) if os.access(mj4_py,os.X_OK) else sys.executable
  subprocess.run([sim_py,'-c',f"import mujoco; m=mujoco.MjModel.from_xml_path({str(ROOT/'sdk/policy/sdk_a_to/scene_unitree_visual.xml')!r}); print('Portable simulator model loaded:', m.nq, m.nv, '(MuJoCo', mujoco.__version__ + ')')"],check=True)
@@ -344,6 +346,7 @@ if a.target=='real' and not a.robot_ip:a.robot_ip='192.168.41.1'
 env=os.environ.copy();env['PYTHONUNBUFFERED']='1';env['ROS_DOMAIN_ID']=str(a.domain if a.domain is not None else (174 if a.target=='sim' else 0))
 if a.target=='sim':
  env['ROS_LOCALHOST_ONLY']='1';env['MUJOCO_GL']='glfw'
+ if a.headless:env['PYNPUT_BACKEND']='dummy'
  env['XMIGCS_CONFIG']=str(ROOT/'sdk/config/sdk_a_sim.yaml')
  out=ROOT/'output'/datetime.datetime.now().strftime('%Y%m%d_%H%M%S')
  python=sys.executable
@@ -374,7 +377,7 @@ if a.interface:
  env.pop('FASTDDS_DEFAULT_PROFILES_FILE',None)
  env['FASTRTPS_DEFAULT_PROFILES_FILE']=str(profile)
  env['ROS_LOCALHOST_ONLY']='1' if a.target=='sim' and a.interface=='lo' else '0'
-print('Endpoint:',a.target,'interface:',a.interface,'peer:',a.robot_ip,'| FSM: STOP / ZERO / FIX / SDK-A / WALK',flush=True)
+print('Endpoint:',a.target,'interface:',a.interface,'peer:',a.robot_ip,'| FSM: STOP / ZERO / FIX / SDK-A / WALK / INSTANTTRACK / SONICTRACK',flush=True)
 if a.dry_run:print('Command:',shlex.join(command),'domain:',env['ROS_DOMAIN_ID'],flush=True)
 if not a.dry_run:
  _maybe_notify_sdk_update()

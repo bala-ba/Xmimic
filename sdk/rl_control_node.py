@@ -248,6 +248,8 @@ class XMIGCSControlNode(Node):
             elapsed = time.perf_counter() - self._perf_window
             if elapsed >= 0.5:
                 sdka_obj = self.robot_fsm.state_objects.get(FSMStateName.SDK_A)
+                instant = self.robot_fsm.state_objects.get(FSMStateName.INSTANTTRACK)
+                sonic = self.robot_fsm.state_objects.get(FSMStateName.SONICTRACK)
                 flt_alpha = float(sdka_obj.action_filter_alpha) if (sdka_obj and getattr(sdka_obj, 'action_filter_enabled', False)) else 0.0
                 message = String()
                 message.data = json.dumps(dict(
@@ -255,6 +257,8 @@ class XMIGCSControlNode(Node):
                     fsm_ms=self._perf_fsm_ms / self._perf_count,
                     state=self.robot_fsm.get_current_state().name,
                     filter_alpha=flt_alpha,
+                    sonic_track=sonic.status() if sonic else None,
+                    instant_track=instant.status() if instant else None,
                     wall_time=time.time()))
                 self.performance_pub.publish(message)
                 self._perf_window = time.perf_counter()

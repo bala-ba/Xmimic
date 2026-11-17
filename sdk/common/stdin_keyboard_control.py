@@ -56,6 +56,8 @@ class KeyboardController:
         
         print("Available keyboard commands:")
         print("  z - Goto ZERO state")
+        print("  b - InstantTrack IDLE tracking; p - play/resume; i - return to IDLE; [ / ] - reference")
+        print("  t - SONICTRACK; p - play selection; i - return to IDLE loop")
         print("  c - Goto STOP state")
         print("  v - Goto BEYONDMIMIC state")
         print("  o - Goto BEYONDZERO state")
@@ -197,8 +199,14 @@ class KeyboardController:
             self._on_x_key()
         elif key == 'g':
             self._on_g_key()
-        elif key == 'p':
-            self._on_p_key()
+        elif key in ('b', 't', 'p', 'i', '[', ']'):
+            with self.data_mutex:
+                if key in ('b', 't'):
+                    self.keyboard_flag.fsm_state_command = 'gotoINSTANTTRACK' if key == 'b' else 'gotoSONICTRACK'
+                    self.keyboard_flag.fsm_event_id += 1
+                else:
+                    self.keyboard_flag.motion_command = {'p': 'play', 'i': 'idle', '[': 'previous', ']': 'next'}[key]
+                    self.keyboard_flag.motion_event_id += 1
         elif key == 'o':
             self._on_o_key()
         elif key == 'v':

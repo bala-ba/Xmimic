@@ -5,6 +5,8 @@ __pycache__/
 .history
 bag/
 *.onnx
+!policy/sonic_track/model/export_100000_20261103_111558/model_encoder.onnx
+!policy/sonic_track/model/export_100000_20261103_111558/model_decoder.onnx
 *.pt
 *.pth
 log

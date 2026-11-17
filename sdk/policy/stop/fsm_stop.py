@@ -50,7 +50,9 @@ class FSMStateStop(FSMState):
     def on_enter(self):
         """进入停止状态 - 与C++版本完全一致"""
         # Store the last motor positions as hold positions (equivalent to tail(motor_num_))
-        self.hold_position_ = self.robot_data_.q_a_s_[-self.motor_num_:].copy()
+        measured = self.robot_data_.q_a_s_[-self.motor_num_:]
+        # A rejected policy observation must not turn a finite STOP target into NaN.
+        self.hold_position_ = np.where(np.isfinite(measured), measured, self.hold_position_)
         print("[FSMStateStop] Enter stop state")
 
     def run(self, flag: ControlFlag):

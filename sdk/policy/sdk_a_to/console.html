@@ -18,7 +18,19 @@ button.active{background:#1b8f4b;color:#fff;border-color:#15723b;font-weight:600
   <button id="btn_FIX" onclick="send('fix')">FIX</button>
   <button id="btn_SDK-A" onclick="send('run_policy')">SDK-A</button>
   <button id="btn_WALK" onclick="send('walk')">WALK</button>
+  <button id="btn_INSTANTTRACK" onclick="send('instant_track')">INSTANTTRACK</button>
+  <button id="btn_SONICTRACK" onclick="send('sonic_track')">SONICTRACK</button>
   <button id="stop" onclick="send('stop')">STOP</button>
+</div>
+<div class="bar">
+  <div class="label">先进入 IDLE 循环，再 PLAY；动作结束自动返回 IDLE。PAUSE：InstantTrack 暂停，SONIC 返回 IDLE。</div>
+  <button onclick="send('motion_play')">PLAY / 继续</button>
+  <button onclick="send('motion_pause')">PAUSE</button>
+  <button onclick="send('motion_idle')">IDLE / 返回待机</button>
+  <button onclick="send('motion_previous')">上一参考</button>
+  <button onclick="send('motion_next')">下一参考</button>
+  <div id="instant_status"></div>
+  <div id="sonic_status"></div>
 </div>
 <div class="bar">
   <div class="label">部署关节低通滤波 (100Hz EMA，抑制策略高频抖动，支持运行中实时切换)</div>
@@ -53,7 +65,11 @@ async function pollStatus(){
     const fc=s.filter_cutoff_hz?` (${s.filter_cutoff_hz.toFixed(1)}Hz)`:'';
     const ftxt=s.filter_enabled?`ON α=${s.filter_alpha}${fc}`:'OFF (RAW)';
     document.getElementById('status').textContent=`Connected | State: ${s.state} | Filter: ${ftxt} | REF: ${s.ref_name} (${s.ref_start}..${s.ref_end})`;
-    ['ZERO','FIX','SDK-A','WALK'].forEach(k=>{const el=document.getElementById('btn_'+k);if(el)el.classList.toggle('active',s.state===k)});
+    ['ZERO','FIX','SDK-A','WALK','INSTANTTRACK','SONICTRACK'].forEach(k=>{const el=document.getElementById('btn_'+k);if(el)el.classList.toggle('active',s.state===k)});
+    const it=s.instant_track;
+    document.getElementById('instant_status').textContent=it?`InstantTrack ${it.phase} | 选择: ${it.selected_motion} | 播放: ${it.active_motion||it.idle_motion} | ${it.frame}/${it.frames-1}`:'InstantTrack 未启用';
+    const st=s.sonic_track;
+    document.getElementById('sonic_status').textContent=st?`SONIC ${st.phase} | ${st.ready?'READY':'准备中 / 未运行'} | 选择: ${st.selected_motion} | 播放: ${st.active_motion||st.idle_motion}`:'SONIC 未启用';
     ['STAND','DANCE','FULL'].forEach(k=>{const el=document.getElementById('ref_'+k);if(el)el.classList.toggle('active',s.ref_name===k)});
     const ft=document.getElementById('filter_toggle');
     ft.textContent=s.filter_enabled?`滤波开关: ON (α=${s.filter_alpha})`:'滤波开关: OFF';

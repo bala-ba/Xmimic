@@ -81,6 +81,9 @@ NUDGE_EVENTS = {
 
 # FSM state command -> numeric state id published in the kernel block
 COMMAND_TO_STATE_ID = {
+    "gotoSONICTRACK": 19,
+    "gotoINSTANTTRACK": 18,
+    "gotoFIX": 17,
     "gotoDEXAMP": 4,
     "gotoDEXDELTA": 4,
     "gotoSDK_A": 3,
@@ -234,6 +237,9 @@ class WebsocketController:
                     {"id": 4, "name": "fsm_walkdepth"},
                     {"id": 5, "name": "fsm_stand"},
                     {"id": 6, "name": "fsm_multiamp"},
+                    {"id": 17, "name": "fsm_fix"},
+                    {"id": 18, "name": "fsm_instanttrack"},
+                    {"id": 19, "name": "fsm_sonictrack"},
                 ]
             }
         )
@@ -364,7 +370,22 @@ class WebsocketController:
         state=self.fsm.get_current_state().name
         label={'SDK_A':'SDK-A','DEXAMP':'WALK'}.get(state,state)
         for event,reply in pending:
-            if event=='terminal_vel' and state=='DEXAMP':
+            if event in ('instant_track', 'sonic_track') or event.startswith('motion_'):
+                if state == 'INSTANTTRACK':
+                    s = self.fsm.state_objects[self.fsm.get_current_state()]
+                    status = s.status()
+                    reply.put(f'INSTANTTRACK {status["phase"]} | '
+                              f'{"READY" if status["ready"] else "preparing"} | '
+                              f'selected: {status["selected_motion"]} | playing: {status["active_motion"] or status["idle_motion"]}')
+                elif state == 'SONICTRACK':
+                    s = self.fsm.state_objects[self.fsm.get_current_state()]
+                    status = s.status()
+                    reply.put(f'SONICTRACK {status["phase"]} | '
+                              f'{"READY" if status["ready"] else "preparing"} | '
+                              f'selected: {status["selected_motion"]} | playing: {status["active_motion"] or "IDLE loop"}')
+                else:
+                    reply.put('Transition not completed. Current state: '+label)
+            elif event=='terminal_vel' and state=='DEXAMP':
                 reply.put(f'Velocity applied: {self.flag.x_speed_command:g} {self.flag.y_speed_command:g} {self.flag.yaw_speed_command:g}')
             elif event=='terminal_ref':
                 from FSM.fsm_base import FSMStateName
@@ -393,6 +414,40 @@ class WebsocketController:
                 self._terminal_pending.append((event,reply))
             return ok
         with self.flag_mutex:
+            if name in ('instant_track', 'sonic_track', 'motion_play', 'motion_pause', 'motion_idle', 'motion_next', 'motion_previous'):
+                from FSM.fsm_base import FSMStateName
+                if self.fsm is None:
+                    return False
+                state = self.fsm.get_current_state()
+                selections = {'instant_track': FSMStateName.INSTANTTRACK, 'sonic_track': FSMStateName.SONICTRACK}
+                target = selections.get(name, state if state == FSMStateName.SONICTRACK else FSMStateName.INSTANTTRACK)
+                if target not in self.fsm.state_objects:
+                    print(f'{target.name} is not enabled.', flush=True)
+                    return False
+                previous = self._last_button_value.get(name)
+                self._last_button_value[name] = value
+                if value not in (1, 2) or (value == 2 and previous == 1) or (value == 1 and previous == 1):
+                    return False
+                allowed = ((FSMStateName.ZERO, FSMStateName.FIX, target)
+                           if name in selections else
+                           (target,))
+                if name == 'instant_track':
+                    allowed += (FSMStateName.STAND,)
+                if state not in allowed:
+                    print('Tracking command rejected: enter ZERO/FIX, then select INSTANTTRACK or SONICTRACK.', flush=True)
+                    return False
+                self.flag.enable = True
+                self.flag.x_speed_command = self.flag.y_speed_command = self.flag.yaw_speed_command = 0.0
+                if name in selections:
+                    self.flag.fsm_state_command = 'goto' + target.name
+                    self.flag.fsm_event_id += 1
+                else:
+                    # Consume an old state-selection command before issuing PLAY.
+                    self.flag.fsm_state_command = ''
+                    self.flag.motion_command = {'motion_play': 'play', 'motion_pause': ('idle' if target == FSMStateName.SONICTRACK else 'pause'), 'motion_idle': 'idle',
+                                                'motion_next': 'next', 'motion_previous': 'previous'}[name]
+                    self.flag.motion_event_id += 1
+                return True
             web_filter_map={
                 'filter_toggle':('toggle',None),
                 'filter_on':('on',0.35),
@@ -646,6 +701,10 @@ class WebsocketController:
             "filter_alpha": float(getattr(sdka, "action_filter_alpha", 0.35)) if sdka else 0.35,
             "filter_cutoff_hz": sdka.action_filter_cutoff_hz() if (sdka and hasattr(sdka, "action_filter_cutoff_hz")) else None,
         }
+        instant = self.fsm.state_objects.get(FSMStateName.INSTANTTRACK) if self.fsm else None
+        sonic = self.fsm.state_objects.get(FSMStateName.SONICTRACK) if self.fsm else None
+        payload['sonic_track'] = sonic.status() if sonic else None
+        payload['instant_track'] = instant.status() if instant else None
         return self._cors(web.Response(text=json.dumps(payload), content_type="application/json"))
 
     async def _handle_index(self, request):

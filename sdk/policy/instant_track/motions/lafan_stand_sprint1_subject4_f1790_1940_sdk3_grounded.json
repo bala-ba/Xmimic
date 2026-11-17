@@ -1,0 +1,18 @@
+{
+  "file": "lafan_stand_sprint1_subject4_f1790_1940_sdk3_grounded.pkl",
+  "sha256": "d30cb526e2647eef7261e4a9e4379495d8e2feb0dd224d2a124e7a965549b439",
+  "source_csv": "/home/lzp/projects/assets/data/lafan1/tiangong2dex_jointVel/sprint1_subject4.csv",
+  "source_sha256": "9fdab7273d0e825adb5ca693c95f6d2aa506c64e90acbbd3c119af2978bf651b",
+  "source_frames_0_based_inclusive": [
+    1790,
+    1940
+  ],
+  "source_fps": 30.0,
+  "source_frames": 151,
+  "duration_s": 5.0,
+  "root_z_offset_m": 0.0313617978721856,
+  "transform": "Constant root z translation only; original joint angles and root orientation preserved.",
+  "runtime_fps": 50,
+  "runtime_frames": 251,
+  "idle_seam_seconds": 1.0
+}

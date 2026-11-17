@@ -56,6 +56,8 @@ robot_interface:
   - ZERO
   - WALKAMP
   - DEXAMP
+  - INSTANTTRACK
+  - SONICTRACK
   waist_control_status:
   - STOP
   - ZERO
@@ -63,6 +65,8 @@ robot_interface:
   - SDK_A
   - WALKAMP
   - DEXAMP
+  - INSTANTTRACK
+  - SONICTRACK
   legs_control_status: []
   arms_control_status:
   - STOP
@@ -71,6 +75,8 @@ robot_interface:
   - SDK_A
   - WALKAMP
   - DEXAMP
+  - INSTANTTRACK
+  - SONICTRACK
   left_arm_only_status: []
   right_arm_only_status: []
   xsense_data_roll_offset: 0.0
@@ -277,3 +283,10 @@ sdk_a:
   ref_name: STAND
   ref_start: 50
   ref_end: 240
+
+# InstantTrack keeps 50 Hz inference at either 50 or 100 Hz controller rate.
+instant_track:
+  enabled: true
+
+sonic_track:
+  enabled: true

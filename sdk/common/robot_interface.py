@@ -199,6 +199,14 @@ class RobotInterfaceImpl(RobotInterface):
         """更新机器人接口"""
         if current_state is not None:
             self.current_state = current_state
+        if getattr(self, '_configured_effort_limits', None) is not None:
+            limits = self.robot_data_.policy_effort_limits_
+            self.effective_effort_limits = self._configured_effort_limits.copy()
+            if self.current_state in (FSMStateName.INSTANTTRACK, FSMStateName.SONICTRACK) and limits is not None:
+                limits = np.asarray(limits, dtype=float)
+                if limits.shape != (29,) or not np.isfinite(limits).all() or np.any(limits <= 0):
+                    raise ValueError('Invalid active-policy effort limits')
+                self.effective_effort_limits = np.minimum(self.effective_effort_limits, limits)
 
     def load_config(self):
         """从配置文件加载关键参数"""
@@ -273,6 +281,8 @@ class RobotInterfaceImpl(RobotInterface):
             )
         else:
             self.effective_effort_limits = None
+        self._configured_effort_limits = (None if self.effective_effort_limits is None
+                                          else self.effective_effort_limits.copy())
 
         self.depth_cfg = interface_config.get('depth', {})
         self.depth_type = self.depth_cfg.get('type', 'disable')

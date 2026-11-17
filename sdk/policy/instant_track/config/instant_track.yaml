@@ -1,0 +1,13 @@
+# Export contains checkpoint EMA weights, PD parameters and resampled references.
+export_dir: policy/instant_track/model/ckpt_438000
+# LAFAN1 sprint1_subject4 frames 1790..1940 (5 s), SDK3 ground-aligned.
+idle_motion_file: policy/instant_track/motions/lafan_stand_sprint1_subject4_f1790_1940_sdk3_grounded.pkl
+dt: 0.01  # Standalone fallback; runtime uses RobotData.control_dt_ (SDK3: 0.02).
+control:
+  preparation_seconds: 2.0
+  blend_seconds: 1.0  # IDLE -> selected clip, and clip -> IDLE.
+  idle_loop_blend_seconds: 1.0  # Smoothly join the last and first idle frames.
+  entry_max_joint_error: 0.35  # rad: legs/waist vs current IDLE reference before PLAY
+  entry_max_tilt_error: 0.35   # rad, yaw is aligned separately
+  # Same feedback-based PD torque limiting used by DEXAMP. No extra action clip.
+  torque_limit_enabled: true

@@ -59,7 +59,7 @@ venv_ready() {
   (
     set +u
     source ./env.sh
-    python -c "import rclpy, sptlib_python, mujoco, onnxruntime" >/dev/null 2>&1
+    python -c "import rclpy, sptlib_python, mujoco, onnxruntime, joblib" >/dev/null 2>&1
   )
 }
 

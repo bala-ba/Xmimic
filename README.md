@@ -4,7 +4,7 @@
 
 **Unified control, sim-to-real validation, and hardware-safety runtime for Tiangong 3 (29-DoF).**
 
-One SDK controller, 5-state FSM, PD torque limiter, and ONNX policy pipeline shared across **local MuJoCo simulation**, **wired offboard control**, and **onboard real-robot deployment** over ROS 2 / FastRTPS DDS.
+One SDK controller, FSM, PD torque limiter, and ONNX policy pipeline shared across **local MuJoCo simulation**, **wired offboard control**, and **onboard real-robot deployment** over ROS 2 / FastRTPS DDS.
 
 ---
 
@@ -15,8 +15,9 @@ One SDK controller, 5-state FSM, PD torque limiter, and ONNX policy pipeline sha
   - **50 Hz ZOH-immune** signal processing separates normal 1–4 Hz locomotion and 20 ms policy steps from destructive hardware resonance.
   - Covers **10–25 Hz** sustained $I^2t$ thermal / gearbox alternating fatigue, **30–250 Hz** intra-window PD/contact hunting, **ISO 20816-inspired** $\ge 10\text{ Hz}$ velocity vibration, and **$k_p$-scaled** command/torque shocks.
   - Highlights offending joints directly in the 3D viewer (`amber` warning $\ge 55\%$, `red` pulsing fatal risk $\ge 75\%$) alongside a fixed `0–105%` real-time oscilloscope and HUD banner.
-- **Unified 5-State FSM (`100 Hz` Control / `50 Hz` Policy)**:
+- **Unified FSM (50/100 Hz Control / 50 Hz Policy; launch profiles use 50 Hz)**:
   - `STOP`, `ZERO`, `FIX` (2 s interpolated standing hold), `SDK-A` (tracking / recovery ONNX policy with `FILTER` & `REF` slicing), and `WALK` (`DEXAMP` velocity locomotion via `VEL vx vy [wz]`).
+  - `INSTANTTRACK` and `SONICTRACK` reference tracking, with terminal and WebSocket controls.
 - **Simulation-Aligned PD Torque Limiter**: Enforces `deploy.json` effort bounds across 29 serial joints, parallel ankle motor pairs (`sptlib`), and `float32` wire serialization (`sdk/common/torque_limiter.py`).
 - **One-Command Remote Deploy & Driver Control**: Built-in SSH/rsync deployment (`deploy`), onboard `body_control` start/stop (`body`), DDS adapter discovery (`interfaces`), and contract verification (`check`).
 - **Dual ROS 2 Support**: Auto-detects ROS 2 **Humble** (Ubuntu 22.04, Python 3.10) and **Jazzy** (Ubuntu 24.04, Python 3.12).
@@ -29,7 +30,7 @@ One SDK controller, 5-state FSM, PD torque limiter, and ONNX policy pipeline sha
   Terminal / WebSocket Console (port 12888)
                  │
                  ▼
-  SDK Controller (100 Hz) + ONNX Policy (50 Hz) + Torque Limiter
+  SDK Controller (50/100 Hz) + ONNX Policy (50 Hz) + Torque Limiter
                  │  ROS 2 / FastRTPS DDS (29-DoF CmdMotorCtrl & MotorStatusMsg)
         ┌────────┴────────┐
         ▼                 ▼
@@ -172,3 +173,25 @@ source env.sh && python scripts/check_onboard_terminal.py
 - Runtime logs and per-run summaries (including `"jitter"` metrics) are saved under `output/`.
 - **Simulation testing is not hardware validation.** Always verify joint feedback frames, DDS domain, network interface, and actuator limits (`sdk/policy/sdk_a_to/deploy.json`) before running on physical hardware.
 - Third-party upstream sources and pinned commits are documented in [UPSTREAM.json](UPSTREAM.json).
+
+## InstantTrack reference tracking
+
+Both simulator and hardware launch profiles now include the 29-joint InstantTrack policy.
+Enter `ZERO` or `FIX`, then `INSTANTTRACK` to prepare and track the independent IDLE loop.
+Use `PLAY` to start the selected clip; completion returns to IDLE automatically.
+`IDLE` returns early, `PAUSE` / `PLAY` pause and resume, and `STOP` exits.
+The bundle is selected in `instant_track.yaml`;
+walking, run/landing, squat, jump, and salute bundles are included.
+See the [InstantTrack guide](sdk/policy/instant_track/README.md) and
+[IDLE validation record](docs/instant_track_idle_validation.md) for startup, support during preparation,
+model selection, tested simulator version, and hardware validation limits.
+
+## SONIC reference tracking
+
+Both launch profiles include the SONIC encoder/decoder and idle, walking, and squat references.
+Enter `ZERO` or `FIX`, then `SONICTRACK`. After `READY`, use `PLAY` to start the selected clip,
+`NEXT` / `PREVIOUS` to select, and `IDLE` to return to the idle loop. Completed clips return
+to idle automatically; `STOP` exits. The default selection is walking.
+See the [SONIC guide](sdk/policy/sonic_track/README.md) and
+[validation record](docs/sonic_track_validation.md) for commands, MuJoCo 3.3.7/4.0 tests,
+and the scope of offline hardware-interface verification.
