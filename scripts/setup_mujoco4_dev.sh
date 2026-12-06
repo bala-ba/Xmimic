@@ -1,17 +1,30 @@
 #!/usr/bin/env bash
-# Dev-only: MuJoCo 4.0 for the simulator (./xrobot3 run --interface lo --physics dev).
+# MuJoCo 4.0 for the simulator. Jazzy uses the official Python 3.12 wheel.
 # PyPI MuJoCo 4.0 needs Python >= 3.11, but ROS 2 Humble rclpy is Python 3.10.
 # The official 4.0 C library is built with clang/libc++, so the core bindings cannot be
 # compiled against it with GCC (std::string layout mismatch -> segfault on MjSpec names).
-# Build both the C library and the bindings with the system GCC instead.
+# On Humble build both the C library and the bindings with the system GCC.
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-PY=${PYTHON:-/usr/bin/python3.10}
+PY=${PYTHON:-/usr/bin/python3}
+export PATH="$ROOT/vendor/bin:$PATH"
+UV=${UV:-uv}
 JOBS=${JOBS:-8}
 WHEEL_DIR="$ROOT/vendor/wheels"
 TAG=$("$PY" -c 'import sys;print(f"cp{sys.version_info[0]}{sys.version_info[1]}")')
-WHEEL=$(ls "$WHEEL_DIR"/mujoco_core-4.0.0-"$TAG"-*.whl 2>/dev/null | head -1 || true)
+case "$TAG" in
+  cp312)
+    WHEEL="mujoco==4.0.1"
+    ROS_LIB=24
+    if [[ -d "$ROOT/vendor/sysroot/usr/include/python3.12" ]]; then
+      export CPATH="$ROOT/vendor/sysroot/usr/include/python3.12:$ROOT/vendor/sysroot/usr/include${CPATH:+:$CPATH}"
+    fi
+    ;;
+  cp310) WHEEL=$(ls "$WHEEL_DIR"/mujoco_core-4.0.0-"$TAG"-*.whl 2>/dev/null | head -1 || true); ROS_LIB=22 ;;
+  *) echo "Use the ROS Python interpreter (3.10 for Humble or 3.12 for Jazzy)." >&2; exit 1 ;;
+esac
 if [[ -z "$WHEEL" ]]; then
+  mkdir -p "$WHEEL_DIR"
   BUILD=$(mktemp -d)
   trap 'rm -rf "$BUILD"' EXIT
   cd "$BUILD"
@@ -27,13 +40,11 @@ if [[ -z "$WHEEL" ]]; then
   tar xzf mujoco_core-4.0.0.tar.gz
   sed -i 's/requires-python = ">=3.11"/requires-python = ">=3.10"/' mujoco_core-4.0.0/pyproject.toml
   MUJOCO_PATH="$BUILD/lib" MUJOCO_PLUGIN_PATH="$BUILD/lib/bin/mujoco_plugin" CMAKE_BUILD_PARALLEL_LEVEL="$JOBS" \
-    nice -n 15 uv build --wheel --python "$PY" -o "$WHEEL_DIR" mujoco_core-4.0.0
+    nice -n 15 "$UV" build --wheel --python "$PY" -o "$WHEEL_DIR" mujoco_core-4.0.0
   WHEEL=$(ls "$WHEEL_DIR"/mujoco_core-4.0.0-"$TAG"-*.whl | head -1)
 fi
-uv venv -q --python "$PY" "$ROOT/.venv-mj4"
+"$UV" venv -q --allow-existing --python "$PY" "$ROOT/.venv-mj4"
 grep -v '^mujoco' "$ROOT/requirements.txt" > "$ROOT/.venv-mj4/requirements.txt"
-uv pip install -q --python "$ROOT/.venv-mj4/bin/python" -r "$ROOT/.venv-mj4/requirements.txt" "$WHEEL" glfw pyopengl
-# Same bundled sptlib wheel as the stable environment (ankle parallel mechanism).
-SPT=$(ls "$ROOT"/sdk/lib/22/sptlib_python-*.whl 2>/dev/null | head -1 || true)
-[[ -n "$SPT" ]] && uv pip install -q --python "$ROOT/.venv-mj4/bin/python" "$SPT"
+"$UV" pip install -q --python "$ROOT/.venv-mj4/bin/python" -r "$ROOT/.venv-mj4/requirements.txt" \
+  "$WHEEL" glfw pyopengl "$ROOT"/sdk/lib/"$ROS_LIB"/sptlib_python-*.whl
 "$ROOT/.venv-mj4/bin/python" -c 'import mujoco;s=mujoco.MjSpec();print("MuJoCo",mujoco.__version__,"ready in .venv-mj4")'

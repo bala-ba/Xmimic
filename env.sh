@@ -14,6 +14,11 @@ elif [[ -f /home/ubuntu/xos/setup.bash ]]; then
     source /home/ubuntu/xos/setup.bash
     ROS_VER=24
     ROS_NAME=jazzy
+elif [[ -f "$TG_ROOT/vendor/opt/ros/jazzy/setup.bash" ]]; then
+    export LD_LIBRARY_PATH="$TG_ROOT/vendor/sysroot/usr/lib/x86_64-linux-gnu${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+    source "$TG_ROOT/vendor/opt/ros/jazzy/setup.bash"
+    ROS_VER=24
+    ROS_NAME=jazzy
 else
     echo "Warning: No standard ROS2 installation found (/opt/ros/jazzy, /opt/ros/humble, or /home/ubuntu/xos)" >&2
 fi

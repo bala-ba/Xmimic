@@ -1,4 +1,5 @@
 """InstantTrack FSM: live IDLE loop, manual playback and smooth return to IDLE."""
+import os
 from pathlib import Path
 
 import numpy as np
@@ -20,7 +21,25 @@ class FSMStateINSTANTTRACK(FSMState):
         self.config_path = Path(config_path)
         cfg = yaml.safe_load(self.config_path.read_text())
         export = Path(cfg['export_dir']).expanduser()
+        selected = os.environ.get('XMIMIC_PARTYMIMIC_MODEL')
+        if (not selected and runtime is None and export == Path('policy/instant_track/model/ckpt_438000')
+                and not (ROOT / export / 'policy.onnx').is_file()):
+            from policy.partymimic import DEFAULT_MODEL
+            selected = DEFAULT_MODEL
+            print(f'[INSTANTTRACK] Using bundled PartyMimic model {selected}')
+        self.policy_name = selected or export.name
+        if selected:
+            from policy.partymimic import MODELS, MODEL_DIR
+            if selected not in MODELS:
+                raise ValueError(f'Unknown PartyMimic policy: {selected}')
+            export = MODEL_DIR / selected
         self.runtime = runtime if runtime is not None else Runtime(export if export.is_absolute() else ROOT/export)
+        if selected and os.environ.get('XMIMIC_PARTYMIMIC_MOTION'):
+            from policy.partymimic.reference import load_motion
+            path = Path(os.environ['XMIMIC_PARTYMIMIC_MOTION'])
+            motion = load_motion(path, self.runtime.manifest['joint_names'])
+            self.runtime.motions = [motion]
+            self.runtime.manifest['motions'] = [dict(name=path.stem, frames=len(motion['q']))]
         # SDK3 launch profiles currently use 50 Hz; legacy profiles use 100 Hz.
         # Derive integer decimation from the actual controller, never wall time.
         self.dt = float(robot_data.control_dt_ if robot_data.control_dt_ is not None else cfg['dt'])
@@ -191,7 +210,7 @@ class FSMStateINSTANTTRACK(FSMState):
         playlist = getattr(self, 'playlist', None)
         active = playlist.active if playlist is not None else -1
         names = self.runtime.manifest['motions']
-        return dict(phase=self.phase, ready=self.phase not in ('INACTIVE', 'PREPARING'),
+        return dict(model=self.policy_name, phase=self.phase, ready=self.phase not in ('INACTIVE', 'PREPARING'),
                     elapsed=self.elapsed, frame=getattr(self, 'frame', 0),
                     frames=len(self.runtime.motions[active if active >= 0 else self.selected]['q']),
                     motion=names[active if active >= 0 else self.selected]['name'],

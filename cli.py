@@ -3,6 +3,7 @@ import argparse,os,re,sys,shutil,subprocess,json,shlex,datetime,ipaddress,time
 from pathlib import Path
 from network import interfaces,interface_ipv4,dds_profile
 ROOT=Path(__file__).resolve().parent
+from sdk.policy.partymimic import MODELS as PARTYMIMIC_MODELS
 
 def _fmt_bytes(n):
  n=float(n)
@@ -102,7 +103,7 @@ def _render_bar(label,pct,detail,done=False):
  elif done:
   print(line,flush=True)
 
-def _maybe_notify_sdk_update(repo='BenHuHuan/Xmimic_sdk3',branch='main'):
+def _maybe_notify_sdk_update(repo='bala-ba/Xmimic',branch='main'):
  """Non-blocking 24h-cached update reminder so users don't miss new SDK features."""
  import urllib.request
  state_file=ROOT/'output'/'.sdk_update_check.json'
@@ -138,7 +139,7 @@ def _maybe_notify_sdk_update(repo='BenHuHuan/Xmimic_sdk3',branch='main'):
  if update_avail and remote_sha:
   print(f"[xrobot3] SDK update available on {branch} ({remote_sha[:7]}). Run './xrobot3 sync' to update.",flush=True)
 
-def run_sdk_sync(remote='origin',branch='main',repo='BenHuHuan/Xmimic_sdk3',reinstall=False,tarball=False,dry_run=False):
+def run_sdk_sync(remote='origin',branch='main',repo='bala-ba/Xmimic',reinstall=False,tarball=False,dry_run=False):
  """Auto-update SDK files from the latest main release with progress bars."""
  import tarfile,tempfile,urllib.request
  use_git=(ROOT/'.git').exists() and not tarball
@@ -262,6 +263,8 @@ def gpu_render_check():
 p=argparse.ArgumentParser(prog='xrobot3',description=__doc__);sub=p.add_subparsers(dest='cmd',required=True)
 r=sub.add_parser('run',help='Run local simulation, wired offboard, onboard, or SSH remote control');r.add_argument('--target',choices=['sim','real'],help=argparse.SUPPRESS);r.add_argument('--mode',choices=['onboard','offboard'],default='onboard',help=argparse.SUPPRESS);r.add_argument('--domain',type=int);r.add_argument('--interface',help='Network adapter: lo starts simulation; any other adapter connects to the robot');r.add_argument('--robot-ip');r.add_argument('--headless',action='store_true');r.add_argument('--seconds',type=float,default=5);r.add_argument('--dry-run',action='store_true')
 r.add_argument('--physics',choices=['4.0','3.3.7','dev','stable'],default='4.0',help='Simulator MuJoCo: 4.0/dev=MuJoCo 4.0 (.venv-mj4, default), 3.3.7/stable=MuJoCo 3.3.7 (.venv)')
+r.add_argument('--partymimic', choices=PARTYMIMIC_MODELS, help='Select a bundled TienKung3 model for the INSTANTTRACK state')
+r.add_argument('--motion', help='Optional TienKung3 qpos NPZ for this PartyMimic run')
 r.add_argument('--host',help='SSH alias or user@robot IP: run the SDK on the onboard computer')
 r.add_argument('--path',default='Xrobot3',help='Project path on the onboard computer')
 r.add_argument('--port',type=int,default=22,help='SSH port')
@@ -276,11 +279,12 @@ sub.add_parser('interfaces',help='List local IPv4 interfaces for wired/wireless 
 sy=sub.add_parser('sync',help='Auto-update SDK files to the latest main release with progress bar')
 sy.add_argument('--remote',default='origin',help='Git remote name when in a git checkout (default: origin)')
 sy.add_argument('--branch',default='main',help='Source branch to update from (default: main)')
-sy.add_argument('--repo',default='BenHuHuan/Xmimic_sdk3',help='GitHub owner/repo for archive updates (default: BenHuHuan/Xmimic_sdk3)')
+sy.add_argument('--repo',default='bala-ba/Xmimic',help='GitHub owner/repo for archive updates (default: bala-ba/Xmimic)')
 sy.add_argument('--reinstall',action='store_true',help='Re-run install.sh after updating SDK files')
 sy.add_argument('--tarball',action='store_true',help='Force downloading release archive instead of using git')
 sy.add_argument('--dry-run',action='store_true',help='Print update plan without modifying files')
 a=p.parse_args()
+if getattr(a,'motion',None) and not a.partymimic:p.error('--motion requires --partymimic')
 if a.cmd=='sync':
  run_sdk_sync(remote=a.remote,branch=a.branch,repo=a.repo,reinstall=a.reinstall,tarball=a.tarball,dry_run=a.dry_run)
  sys.exit()
@@ -291,7 +295,7 @@ if a.cmd in ('upload','deploy','remote','body') or (a.cmd=='run' and a.host):
  if a.host.startswith('-') or any(x in a.host for x in '\n\r '):p.error('Invalid SSH host')
  ssh_opts=['-p',str(a.port),'-o','ControlMaster=auto','-o','ControlPath=/tmp/xrobot3-ssh-%C','-o','ControlPersist=60s']
  if a.cmd in ('upload','deploy'):
-  excludes=['--exclude=output','--exclude=__pycache__','--exclude=*.pyc','--exclude=.git','--exclude=*.log','--exclude=.venv','--exclude=.vscode','--exclude=.idea','--exclude=.pytest_cache','--exclude=.mypy_cache','--exclude=.ruff_cache']
+  excludes=['--exclude=output','--exclude=__pycache__','--exclude=*.pyc','--exclude=.git','--exclude=*.log','--exclude=.venv','--exclude=.venv-mj4','--exclude=.venv-partymimic','--exclude=.vscode','--exclude=.idea','--exclude=.pytest_cache','--exclude=.mypy_cache','--exclude=.ruff_cache']
   if a.cmd=='upload':excludes=['--exclude=vendor']+excludes
   rsync_base=['rsync','-az','--protect-args','-e',shlex.join(['ssh',*ssh_opts]),*excludes,str(ROOT)+'/',a.host+':'+a.path+'/']
   commands=[['ssh',*ssh_opts,a.host,'mkdir -p -- '+shlex.quote(a.path)],rsync_base]
@@ -320,6 +324,8 @@ if a.cmd in ('upload','deploy','remote','body') or (a.cmd=='run' and a.host):
    if a.target=='sim' or a.interface=='lo' or a.headless:p.error('--host starts onboard hardware control; simulation options are not supported')
    if a.interface:remote_args+=['--interface',a.interface]
    if a.robot_ip:remote_args+=['--robot-ip',a.robot_ip]
+   if a.partymimic:remote_args+=['--partymimic',a.partymimic]
+   if a.motion:remote_args+=['--motion',a.motion]
   command='cd '+shlex.quote(a.path)+' && exec '+shlex.join(remote_args)
   ssh_command=['ssh','-t',*ssh_opts,a.host,command]
   if getattr(a,'dry_run',False):print('Command:',shlex.join(ssh_command))
@@ -332,6 +338,8 @@ if a.cmd=='check':
  subprocess.run([sys.executable,str(ROOT/'scripts/check_sonic_track.py')],check=True)
  mj4_py=ROOT/'.venv-mj4/bin/python'
  sim_py=str(mj4_py) if os.access(mj4_py,os.X_OK) else sys.executable
+ if mj4_py.is_file():
+  subprocess.run([str(mj4_py),str(ROOT/'scripts/partymimic.py'),'check'],check=True)
  subprocess.run([sim_py,'-c',f"import mujoco; m=mujoco.MjModel.from_xml_path({str(ROOT/'sdk/policy/sdk_a_to/scene_unitree_visual.xml')!r}); print('Portable simulator model loaded:', m.nq, m.nv, '(MuJoCo', mujoco.__version__ + ')')"],check=True)
  sys.exit()
 if a.interface:
@@ -344,6 +352,13 @@ if a.target=='sim' and not a.interface:a.interface='lo'
 if a.interface=='lo' and not a.robot_ip:a.robot_ip='127.0.0.1'
 if a.target=='real' and not a.robot_ip:a.robot_ip='192.168.41.1'
 env=os.environ.copy();env['PYTHONUNBUFFERED']='1';env['ROS_DOMAIN_ID']=str(a.domain if a.domain is not None else (174 if a.target=='sim' else 0))
+if a.partymimic:
+ env['XMIMIC_PARTYMIMIC_MODEL']=a.partymimic
+ env.pop('XMIMIC_PARTYMIMIC_MOTION',None)
+ if a.motion:
+  motion=Path(a.motion).expanduser().resolve()
+  if not motion.is_file():p.error(f'Motion file not found: {motion}')
+  env['XMIMIC_PARTYMIMIC_MOTION']=str(motion)
 if a.target=='sim':
  env['ROS_LOCALHOST_ONLY']='1';env['MUJOCO_GL']='glfw'
  if a.headless:env['PYNPUT_BACKEND']='dummy'

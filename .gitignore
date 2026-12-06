@@ -23,3 +23,5 @@ MUJOCO_LOG.TXT
 *.bag
 
 sdk/AGENTS.md.tbd
+
+.venv-partymimic/

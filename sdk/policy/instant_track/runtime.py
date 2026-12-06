@@ -52,8 +52,10 @@ class Runtime:
     def __init__(self, export):
         self.export = Path(export)
         self.manifest = m = json.loads((self.export/'manifest.json').read_text())
+        party = m.get('family') == 'PartyMimic'
+        robot = 'tienkung3' if party else 'tiangong'
         if (m['format_version'], m['robot'], m['control_dt'], m['history'],
-                m['observation_size'], m['goal_size']) != (1, 'tiangong', .02, 10, 99, 730):
+                m['observation_size'], m['goal_size']) != (1, robot, .02, 10, 99, 730):
             raise ValueError('Unsupported InstantTrack export contract')
         names = m['joint_names']
         if len(names) != 29 or set(names) != set(SERIAL_JOINT_NAMES):
@@ -94,10 +96,11 @@ class Runtime:
         options.inter_op_num_threads = 1
         self.session = ort.InferenceSession(str(self.export/'policy.onnx'), options,
                                            providers=['CPUExecutionProvider'])
+        self.history_input, self.action_output = ('history', 'action') if party else ('obs_history', 'actions')
         if [(x.name, x.shape, x.type) for x in self.session.get_inputs()] != [
-                ('obs_history', [1, 10, 99], 'tensor(float)'), ('goal', [1, 730], 'tensor(float)')]:
+                (self.history_input, [1, 10, 99], 'tensor(float)'), ('goal', [1, 730], 'tensor(float)')]:
             raise ValueError('Unexpected InstantTrack ONNX input signature')
-        if [(x.name, x.shape) for x in self.session.get_outputs()] != [('actions', [1, 29])]:
+        if [(x.name, x.shape) for x in self.session.get_outputs()] != [(self.action_output, [1, 29])]:
             raise ValueError('Unexpected InstantTrack ONNX output signature')
 
     def infer(self, history, goal):
@@ -105,8 +108,8 @@ class Runtime:
                 np.isfinite(x).all() for x in (history, goal)):
             raise RuntimeError('Invalid InstantTrack network input')
         try:
-            action = self.session.run(['actions'], {
-                'obs_history': history[None].astype(np.float32),
+            action = self.session.run([self.action_output], {
+                self.history_input: history[None].astype(np.float32),
                 'goal': goal[None].astype(np.float32)})[0][0]
         except Exception as exc:
             raise RuntimeError(f'InstantTrack inference failed: {exc}') from exc

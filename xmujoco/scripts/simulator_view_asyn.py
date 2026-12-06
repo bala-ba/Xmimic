@@ -17,7 +17,6 @@ from sensor_msgs.msg import JointState, Image, CameraInfo
 from geometry_msgs.msg import PoseStamped
 import glfw
 from queue import Queue
-from pynput import keyboard
 from scipy.spatial.transform import Rotation
 import os
 import sys
@@ -283,6 +282,7 @@ class RobotSimulator:
 
     def start_keyboard_listener(self):
         """使用 pynput 监听键盘"""
+        from pynput import keyboard
 
         def on_press(key):
             try:

@@ -2,6 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 ROOT_DIR=$(pwd)
+export PATH="$ROOT_DIR/vendor/bin:$PATH"
 
 # Detect ROS 2 distribution
 if [[ -f /opt/ros/jazzy/setup.bash ]]; then
@@ -19,6 +20,12 @@ elif [[ -f /home/ubuntu/xos/setup.bash ]]; then
     ROS_LIB="24"
     ROS_NAME="jazzy"
     PYTHON_TARGET="3.12"
+elif [[ -f "$ROOT_DIR/vendor/opt/ros/jazzy/setup.bash" ]]; then
+    ROS_SETUP="$ROOT_DIR/vendor/opt/ros/jazzy/setup.bash"
+    ROS_LIB="24"
+    ROS_NAME="jazzy"
+    PYTHON_TARGET="3.12"
+    export CPATH="$ROOT_DIR/vendor/sysroot/usr/include/python3.12:$ROOT_DIR/vendor/sysroot/usr/include${CPATH:+:$CPATH}"
 else
     echo "Error: ROS2 (Jazzy, Humble, or vendor xos) is required." >&2
     exit 1

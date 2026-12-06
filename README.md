@@ -6,6 +6,19 @@
 
 One SDK controller, FSM, PD torque limiter, and ONNX policy pipeline shared across **local MuJoCo simulation**, **wired offboard control**, and **onboard real-robot deployment** over ROS 2 / FastRTPS DDS.
 
+## TienKung3 PartyMimic v1.0.0
+
+Five trained policies are included as original PyTorch checkpoints and ready-to-run ONNX models. The standalone MuJoCo 4 simulator uses the bundled robot scene and a five-second arm motion. Linux users with Python 3.12 can run it directly after cloning.
+
+```bash
+python3.12 -m venv .venv-partymimic
+.venv-partymimic/bin/python -m pip install -r sdk/policy/partymimic/requirements-sim.txt
+.venv-partymimic/bin/python scripts/partymimic.py check
+.venv-partymimic/bin/python scripts/partymimic.py sim --model S1_mass_240k
+```
+
+Use `--view` for the viewer or `--motion path/to/motion.npz` for a retargeted trajectory. The SDK selects the same weights with `./xrobot3 run --interface lo --partymimic S1_mass_240k`. [Model IDs, data format and robot deployment](docs/tienkung3_partymimic.md)
+
 ---
 
 ## Key Features
@@ -48,7 +61,7 @@ One SDK controller, FSM, PD torque limiter, and ONNX policy pipeline shared acro
 Install ROS 2 first, then:
 
 ```bash
-git clone -b dev https://github.com/BenHuHuan/Xmimic_sdk3.git Xrobot3
+git clone --branch v1.0.0 https://github.com/bala-ba/Xmimic.git Xrobot3
 cd Xrobot3
 bash install.sh
 ./xrobot3 check

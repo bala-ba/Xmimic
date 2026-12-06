@@ -6,6 +6,10 @@
 
 一套 SDK 控制器、状态机（FSM）、PD 力矩限幅器与 ONNX 策略链路，同时覆盖 **本地 MuJoCo 仿真**、**有线 Offboard 控制** 与 **机载真机部署**（基于 ROS 2 / FastRTPS DDS）。
 
+## TienKung3 五模型版本 v1.0.0
+
+仓库包含五个检查点、对应 ONNX、机器人 XML、网格及抬臂示例。可在无 ROS 的环境中运行 MuJoCo 4，也可通过 SDK 的 `--partymimic` 参数选择机载策略。[安装、仿真与部署](docs/tienkung3_partymimic.md)
+
 ---
 
 ## 核心特性
@@ -48,7 +52,7 @@
 请先安装对应版本的 ROS 2，然后执行：
 
 ```bash
-git clone -b dev https://github.com/BenHuHuan/Xmimic_sdk3.git Xrobot3
+git clone --branch v1.0.0 https://github.com/bala-ba/Xmimic.git Xrobot3
 cd Xrobot3
 bash install.sh
 ./xrobot3 check

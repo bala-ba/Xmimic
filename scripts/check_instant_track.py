@@ -59,6 +59,9 @@ def main():
         cfg = yaml.safe_load((folder / 'config/instant_track.yaml').read_text())
         selected = (ROOT / 'sdk' / cfg['export_dir']).resolve()
         exports = sorted({selected, *(p.parent for p in (folder / 'model').glob('*/manifest.json'))})
+        exports = [directory for directory in exports if (directory/'policy.onnx').is_file()]
+        if not exports:
+            print('No optional legacy InstantTrack ONNX installed; the SDK uses bundled PartyMimic.')
     results = [check(export) for export in exports]
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)
